@@ -4,8 +4,8 @@
  */
 (function (globalScope) {
   const ARDUINO_SPOTS = [
-    { id: 1, codigo: 'C1', nombre: 'Cajón 1', pin_sensor: 2, pin_verde: 4, pin_rojo: 5 },
-    { id: 2, codigo: 'C2', nombre: 'Cajón 2', pin_sensor: 3, pin_verde: 6, pin_rojo: 7 },
+    { id: 1, codigo: 'C1', nombre: 'Cajón 1', pin_sensor: 2, pin_verde: 3, pin_rojo: 4 },
+    { id: 2, codigo: 'C2', nombre: 'Cajón 2', pin_sensor: 5, pin_verde: 6, pin_rojo: 7 },
     { id: 3, codigo: 'C3', nombre: 'Cajón 3', pin_sensor: 8, pin_verde: 9, pin_rojo: 10 },
     { id: 4, codigo: 'C4', nombre: 'Cajón 4', pin_sensor: 11, pin_verde: 12, pin_rojo: 13 }
   ];

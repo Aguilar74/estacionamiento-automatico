@@ -22,20 +22,19 @@ El archivo [`arduino/estacionamiento_sensores/estacionamiento_sensores.ino`](ard
 
 | Cajón | Sensor | LED Verde | LED Rojo |
 | :--- | :---: | :---: | :---: |
-| **Cajón 1 (`C1`)** | Pin 2 | Pin 4 | Pin 5 |
-| **Cajón 2 (`C2`)** | Pin 3 | Pin 6 | Pin 7 |
+| **Cajón 1 (`C1`)** | Pin 2 | Pin 3 | Pin 4 |
+| **Cajón 2 (`C2`)** | Pin 5 | Pin 6 | Pin 7 |
 | **Cajón 3 (`C3`)** | Pin 8 | Pin 9 | Pin 10 |
 | **Cajón 4 (`C4`)** | Pin 11 | Pin 12 | Pin 13 |
 
-### Conectar el Arduino en tiempo real (2 opciones)
+### Conectar el Arduino en casi cualquier computadora (2 opciones Plug & Play)
 
-1. **Directo desde Chrome / Edge (Web Serial API)**:
-   - Entra a `admin.html`, inicia sesión y haz clic en **"Conectar Arduino USB"** (9600 baudios).
-2. **Puente local en consola Windows (sin dependencias)**:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\bridge\arduino-bridge.ps1 -PortName COM3
-   ```
-   *(O usando Node.js: `node .\bridge\arduino-bridge.mjs COM3`)*
+1. **Directo desde Chrome / Edge (Windows, Mac, Linux o Chromebook — sin instalar nada)**:
+   - Entra a `admin.html`, inicia sesión y haz clic en **"Conectar Arduino USB"** (`9600` baudios).
+   - Incluye reconexión automática USB, filtro anti-ruido de arranque DTR y prevención de suspensión de pantalla.
+2. **Doble clic en Windows (sin navegador abierto, con autodetección de puerto COM)**:
+   - Haz doble clic en [`bridge/INICIAR_PUENTE_ARDUINO.bat`](bridge/INICIAR_PUENTE_ARDUINO.bat) (o corre `powershell -ExecutionPolicy Bypass -File .\bridge\arduino-bridge.ps1`).
+   - *(Alternativa multiplataforma en Node.js: `node .\bridge\arduino-bridge.mjs COM3`)*
 
 ---
 

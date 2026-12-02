@@ -1,10 +1,10 @@
 // --- Pines Cajón 1 ---
 const int sensor1 = 2;
-const int verde1  = 4;
-const int rojo1   = 5;
+const int verde1  = 3;
+const int rojo1   = 4;
 
 // --- Pines Cajón 2 ---
-const int sensor2 = 3;
+const int sensor2 = 5;
 const int verde2  = 6;
 const int rojo2   = 7;
 
@@ -20,9 +20,8 @@ const int rojo4   = 13;
 
 // --- Estabilizador de lectura para evitar parpadeos ---
 unsigned long ultimaDeteccion[4] = {0, 0, 0, 0};
-const unsigned long tiempoRetencion = 1000; // Mantiene rojo 1 seg extra si se mueve tantito
+const unsigned long tiempoRetencion = 1000;
 
-// Arreglos para controlar los 4 cajones de forma ordenada
 const int sensores[4] = {sensor1, sensor2, sensor3, sensor4};
 const int verdes[4]   = {verde1, verde2, verde3, verde4};
 const int rojos[4]    = {rojo1, rojo2, rojo3, rojo4};
@@ -44,18 +43,15 @@ void loop() {
       ultimaDeteccion[i] = millis();
     }
 
-    // Si detecta carro (o está dentro del tiempo de estabilización) -> ROJO
     if (millis() - ultimaDeteccion[i] < tiempoRetencion && ultimaDeteccion[i] != 0) {
       digitalWrite(rojos[i], HIGH);
       digitalWrite(verdes[i], LOW);
     } else {
-      // Si está libre -> VERDE
       digitalWrite(rojos[i], LOW);
       digitalWrite(verdes[i], HIGH);
     }
   }
 
-  // Monitoreo de los 4 cajones en el Monitor Serial
   for (int i = 0; i < 4; i++) {
     Serial.print("C");
     Serial.print(i + 1);

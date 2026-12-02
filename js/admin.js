@@ -19,6 +19,8 @@
   let lastSerialStates = {};
   let lastHeartbeatTs = 0;
   let serialLogLines = [];
+  let wakeLockSentinel = null;
+  let serialPipeDone = null;
 
   const els = {
     adminBrandTitle: document.getElementById('adminBrandTitle'),
@@ -129,6 +131,7 @@
 
     if (isLoggedIn) {
       Store.startRealtime({ enableDurationWriter: true });
+      tryAutoReconnectSerial();
     }
   }
 
@@ -520,26 +523,53 @@
     els.disconnectSerialBtn.classList.toggle('hidden', !connected);
   }
 
-  async function connectArduinoSerial() {
-    if (!('serial' in navigator)) {
-      showToast('Tu navegador no soporta Web Serial. Usa Chrome/Edge o el puente bridge/arduino-bridge.ps1.', 'warn');
-      switchTab('hardware');
-      return;
-    }
-
+  async function requestScreenWakeLock() {
     try {
-      serialPort = await navigator.serial.requestPort();
+      if ('wakeLock' in navigator && !wakeLockSentinel) {
+        wakeLockSentinel = await navigator.wakeLock.request('screen');
+      }
+    } catch (_) {}
+  }
+
+  async function releaseScreenWakeLock() {
+    try {
+      if (wakeLockSentinel) {
+        await wakeLockSentinel.release();
+        wakeLockSentinel = null;
+      }
+    } catch (_) {}
+  }
+
+  function seedSerialStatesFromSnapshot() {
+    lastSerialStates = {};
+    if (currentSnapshot && Array.isArray(currentSnapshot.spots)) {
+      currentSnapshot.spots.forEach((sp) => {
+        lastSerialStates[sp.id] = Boolean(sp.ocupado);
+      });
+    }
+  }
+
+  async function openAndReadSerialPort(port) {
+    if (!port || serialKeepReading) return;
+    try {
+      serialPort = port;
       await serialPort.open({ baudRate: 9600 });
       serialKeepReading = true;
-      lastSerialStates = {};
+      seedSerialStatesFromSnapshot();
       setSerialUiConnected(true);
-      appendSerialLog('Puerto serial abierto a 9600 baudios. Leyendo sensores...');
-      showToast('Arduino conectado por USB (9600 baudios).', 'success');
+      await requestScreenWakeLock();
+
+      const connectedAt = Date.now();
+      const WARMUP_MS = 1500;
+      let lastFullFrameKey = '';
+      let stableFrameCount = 0;
+
+      appendSerialLog('Puerto serial abierto a 9600 baudios. Estabilizando Arduino (1.5s)...');
+      showToast('Arduino conectado por USB (9600 baudios). Modo Plug & Play activo.', 'success');
 
       const decoder = new TextDecoderStream();
-      serialPort.readable.pipeTo(decoder.writable).catch(() => {});
-      const inputStream = decoder.readable;
-      serialReader = inputStream.getReader();
+      serialPipeDone = serialPort.readable.pipeTo(decoder.writable).catch(() => {});
+      serialReader = decoder.readable.getReader();
 
       let buffer = '';
       while (serialKeepReading) {
@@ -553,11 +583,28 @@
         for (const rawLine of lines) {
           const clean = rawLine.trim();
           if (!clean) continue;
+
+          // Ignorar ruido DTR durante los primeros 1.5s de reinicio del Arduino
+          if (Date.now() - connectedAt < WARMUP_MS) {
+            continue;
+          }
+
           const parsed = Core.parseArduinoSerialLine(clean);
-          if (!parsed) {
+          if (!parsed || Object.keys(parsed).length < 4) {
             appendSerialLog(clean);
             continue;
           }
+
+          // Exigir 2 tramas completas idénticas antes de aplicar cambios reales
+          const frameKey = `${parsed[1]}|${parsed[2]}|${parsed[3]}|${parsed[4]}`;
+          if (frameKey === lastFullFrameKey) {
+            stableFrameCount++;
+          } else {
+            lastFullFrameKey = frameKey;
+            stableFrameCount = 1;
+            continue;
+          }
+          if (stableFrameCount < 2) continue;
 
           let changed = false;
           for (const idStr of Object.keys(parsed)) {
@@ -589,12 +636,62 @@
     }
   }
 
+  async function tryAutoReconnectSerial() {
+    if (!('serial' in navigator) || serialPort || serialKeepReading) return;
+    try {
+      const ports = await navigator.serial.getPorts();
+      if (ports && ports.length > 0) {
+        appendSerialLog('Puerto Arduino autorizado detectado. Reconectando automáticamente...');
+        await openAndReadSerialPort(ports[0]);
+      }
+    } catch (_) {}
+  }
+
+  if ('serial' in navigator) {
+    navigator.serial.addEventListener('connect', () => {
+      if (Store.getAdminSession() && !serialPort) {
+        appendSerialLog('Dispositivo USB conectado. Intentando reconexión...');
+        setTimeout(tryAutoReconnectSerial, 600);
+      }
+    });
+    navigator.serial.addEventListener('disconnect', (evt) => {
+      if (serialPort && evt.target === serialPort) {
+        appendSerialLog('Cable USB desconectado. Esperando reconexión...');
+        disconnectArduinoSerial();
+      }
+    });
+  }
+
+  async function connectArduinoSerial() {
+    if (!('serial' in navigator)) {
+      showToast('Tu navegador no soporta Web Serial. Usa Chrome/Edge o bridge\\INICIAR_PUENTE_ARDUINO.bat.', 'warn');
+      switchTab('hardware');
+      return;
+    }
+
+    try {
+      const port = await navigator.serial.requestPort();
+      await openAndReadSerialPort(port);
+    } catch (err) {
+      if (err && err.name !== 'NotFoundError') {
+        showToast(`Error Serial: ${err.message}`, 'danger');
+        appendSerialLog(`ERROR: ${err.message}`);
+      }
+    }
+  }
+
   async function disconnectArduinoSerial() {
     serialKeepReading = false;
+    await releaseScreenWakeLock();
     try {
       if (serialReader) {
         await serialReader.cancel();
         serialReader.releaseLock();
+      }
+    } catch (_) {}
+    try {
+      if (serialPipeDone) {
+        await serialPipeDone;
       }
     } catch (_) {}
     try {
@@ -603,6 +700,7 @@
       }
     } catch (_) {}
     serialReader = null;
+    serialPipeDone = null;
     serialPort = null;
     setSerialUiConnected(false);
     appendSerialLog('Puerto serial desconectado.');

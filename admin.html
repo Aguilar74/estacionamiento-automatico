@@ -289,17 +289,21 @@
           </div>
 
           <div style="font-size:0.84rem;line-height:1.55;color:#cbd5e1;">
-            <p style="margin-top:0;"><strong>Mapeo del sketch original (sin cambios):</strong></p>
+            <div style="background:rgba(16,185,129,0.1);border:1px solid rgba(16,185,129,0.3);border-radius:10px;padding:0.7rem 0.85rem;margin-bottom:0.9rem;">
+              <strong style="color:#34d399;">Modo Universal (Cualquier Computadora):</strong><br>
+              En Windows, Mac, Linux o Chromebook solo abre esta página en <strong>Chrome o Edge</strong>, enchufa el Arduino por USB y pulsa <strong>Conectar Puerto USB Arduino</strong>. No necesitas instalar nada ni copiar archivos en esa computadora.
+            </div>
+            <p style="margin-top:0;"><strong>Mapeo del sketch Arduino actualizado (100% compatible):</strong></p>
             <ul style="padding-left:1.2rem;margin:0 0 1rem;">
-              <li><span class="mono">Cajón 1 (C1)</span>: Sensor Pin 2 • Verde Pin 4 • Rojo Pin 5</li>
-              <li><span class="mono">Cajón 2 (C2)</span>: Sensor Pin 3 • Verde Pin 6 • Rojo Pin 7</li>
+              <li><span class="mono">Cajón 1 (C1)</span>: Sensor Pin 2 • Verde Pin 3 • Rojo Pin 4</li>
+              <li><span class="mono">Cajón 2 (C2)</span>: Sensor Pin 5 • Verde Pin 6 • Rojo Pin 7</li>
               <li><span class="mono">Cajón 3 (C3)</span>: Sensor Pin 8 • Verde Pin 9 • Rojo Pin 10</li>
               <li><span class="mono">Cajón 4 (C4)</span>: Sensor Pin 11 • Verde Pin 12 • Rojo Pin 13</li>
             </ul>
-            <p style="margin-bottom:0.4rem;"><strong>Comando puente PowerShell (Windows):</strong></p>
-            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">powershell -ExecutionPolicy Bypass -File .\bridge\arduino-bridge.ps1 -PortName COM3</pre>
-            <p style="margin-bottom:0.4rem;"><strong>O con Node.js:</strong></p>
-            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">node .\bridge\arduino-bridge.mjs COM3</pre>
+            <p style="margin-bottom:0.4rem;"><strong>Alternativa en Windows (doble clic con autodetección de puerto):</strong></p>
+            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">bridge\INICIAR_PUENTE_ARDUINO.bat</pre>
+            <p style="margin-bottom:0.4rem;"><strong>O por consola Node.js / PowerShell:</strong></p>
+            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">powershell -ExecutionPolicy Bypass -File .\bridge\arduino-bridge.ps1</pre>
           </div>
         </div>
       </div>

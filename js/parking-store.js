@@ -157,6 +157,13 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           if (parsed && Array.isArray(parsed.spots) && parsed.spots.length === 4) {
+            const byId = new Map(globalScope.ParkingCore.ARDUINO_SPOTS.map((s) => [s.id, s]));
+            parsed.spots = parsed.spots.map((sp) => {
+              const canon = byId.get(sp.id);
+              return canon
+                ? { ...sp, pin_sensor: canon.pin_sensor, pin_verde: canon.pin_verde, pin_rojo: canon.pin_rojo }
+                : sp;
+            });
             return parsed;
           }
         }
@@ -235,7 +242,9 @@
       const config = this.state.config || buildInitialLocalData(this.defaults).config;
 
       const sessionsById = new Map(sessions.map((s) => [s.id, s]));
+      const canonById = new Map(globalScope.ParkingCore.ARDUINO_SPOTS.map((s) => [s.id, s]));
       const enrichedSpots = spots.map((spot) => {
+        const canon = canonById.get(spot.id);
         let activeSession = spot.sesion_actual_id ? sessionsById.get(spot.sesion_actual_id) : null;
         if (!activeSession && spot.ocupado) {
           activeSession = sessions.find(
@@ -244,6 +253,9 @@
         }
         return {
           ...spot,
+          pin_sensor: canon ? canon.pin_sensor : spot.pin_sensor,
+          pin_verde: canon ? canon.pin_verde : spot.pin_verde,
+          pin_rojo: canon ? canon.pin_rojo : spot.pin_rojo,
           activeSession
         };
       });
@@ -304,6 +316,8 @@
             ? spotsRes.data
             : buildInitialLocalData(this.defaults).spots;
 
+          this.syncOutdatedPinsIfNeeded(spotsData);
+
           this.state = {
             config: cfgRes.data || buildInitialLocalData(this.defaults).config,
             spots: spotsData,
@@ -333,6 +347,30 @@
       this.initLocalFallback();
       this.notify();
       return this.getSnapshot();
+    }
+
+    async syncOutdatedPinsIfNeeded(spotsData) {
+      if (this._pinsSyncedOnce || !this.supabase || !Array.isArray(spotsData)) return;
+      this._pinsSyncedOnce = true;
+      const canonById = new Map(globalScope.ParkingCore.ARDUINO_SPOTS.map((s) => [s.id, s]));
+      for (const sp of spotsData) {
+        const canon = canonById.get(sp.id);
+        if (
+          canon &&
+          (sp.pin_sensor !== canon.pin_sensor || sp.pin_verde !== canon.pin_verde || sp.pin_rojo !== canon.pin_rojo)
+        ) {
+          try {
+            await this.supabase
+              .from('parking_spots')
+              .update({
+                pin_sensor: canon.pin_sensor,
+                pin_verde: canon.pin_verde,
+                pin_rojo: canon.pin_rojo
+              })
+              .eq('id', canon.id);
+          } catch (_) {}
+        }
+      }
     }
 
     startRealtime({ enableDurationWriter = false } = {}) {

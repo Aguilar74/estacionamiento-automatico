@@ -49,7 +49,7 @@ async function loadInitialState() {
 
 async function processLine(rawLine) {
   const parsed = Core.parseArduinoSerialLine(rawLine);
-  if (!parsed) return;
+  if (!parsed || Object.keys(parsed).length < 4) return;
 
   const nowIso = new Date().toISOString();
   for (const idStr of Object.keys(parsed)) {

@@ -143,14 +143,14 @@ VALUES (
 ON CONFLICT (username) DO NOTHING;
 
 -- Mapeo exacto de pines del sketch de Arduino:
--- Cajón 1: sensor 2, verde 4, rojo 5
--- Cajón 2: sensor 3, verde 6, rojo 7
+-- Cajón 1: sensor 2, verde 3, rojo 4
+-- Cajón 2: sensor 5, verde 6, rojo 7
 -- Cajón 3: sensor 8, verde 9, rojo 10
 -- Cajón 4: sensor 11, verde 12, rojo 13
 INSERT INTO public.parking_spots (id, codigo, nombre, pin_sensor, pin_verde, pin_rojo, ocupado)
 VALUES
-    (1, 'C1', 'Cajón 1', 2,  4,  5,  FALSE),
-    (2, 'C2', 'Cajón 2', 3,  6,  7,  FALSE),
+    (1, 'C1', 'Cajón 1', 2,  3,  4,  FALSE),
+    (2, 'C2', 'Cajón 2', 5,  6,  7,  FALSE),
     (3, 'C3', 'Cajón 3', 8,  9,  10, FALSE),
     (4, 'C4', 'Cajón 4', 11, 12, 13, FALSE)
 ON CONFLICT (id) DO UPDATE SET
