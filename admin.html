@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartPark IoT — Panel de Control Administrativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="admin-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="admin.html" class="brand">
+        <div class="brand-mark">A</div>
+        <div>
+          <div class="brand-title" id="adminBrandTitle">SmartPark Command Center</div>
+          <div class="brand-sub">Versión Administrativa • Monitoreo Arduino & Supabase</div>
+        </div>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="pill-status" id="adminCloudPill">
+          <span class="dot-pulse" id="adminCloudDot"></span>
+          <span id="adminCloudText">Conectando...</span>
+        </div>
+        <button type="button" id="soundToggleBtn" class="btn btn-ghost-light btn-sm hidden">Sonido: ON</button>
+        <a href="index.html" class="btn btn-ghost-light btn-sm" target="_blank" rel="noopener">Abrir Vista Pública</a>
+        <button type="button" id="logoutBtn" class="btn btn-danger btn-sm hidden">Cerrar Sesión</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- PANTALLA DE LOGIN ADMINISTRATIVO -->
+  <section id="adminLoginSection" class="admin-login-wrap">
+    <div class="login-card">
+      <div style="display:flex;align-items:center;gap:0.75rem;margin-bottom:1rem;">
+        <div class="brand-mark" style="width:44px;height:44px;">P</div>
+        <div>
+          <h1 style="margin:0;">Acceso Administrativo</h1>
+          <div style="font-size:0.8rem;color:var(--text-admin-muted);">Panel de control del estacionamiento</div>
+        </div>
+      </div>
+
+      <p>Inicia sesión para monitorear los 4 sensores, recibir alertas de salida sin pago y administrar tarifas.</p>
+
+      <form id="adminLoginForm">
+        <div class="admin-field">
+          <label for="loginUser">Usuario o Correo</label>
+          <input type="text" id="loginUser" class="admin-input" placeholder="admin o admin@smartpark.mx" required autocomplete="username">
+        </div>
+        <div class="admin-field">
+          <label for="loginPass">Contraseña</label>
+          <input type="password" id="loginPass" class="admin-input" placeholder="••••••••" required autocomplete="current-password">
+        </div>
+        <div id="loginErrorBox" class="hidden" style="color:#fca5a5;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);border-radius:10px;padding:0.6rem 0.75rem;font-size:0.82rem;margin-bottom:1rem;"></div>
+        <button type="submit" id="loginSubmitBtn" class="btn btn-primary" style="width:100%;padding:0.8rem;">
+          Entrar al Panel de Control
+        </button>
+      </form>
+
+      <div class="demo-hint">
+        <strong>Credenciales por defecto:</strong><br>
+        Usuario: <span class="mono">admin</span> (o <span class="mono">admin@smartpark.mx</span>)<br>
+        Contraseña: <span class="mono">admin123</span>
+        <div style="margin-top:0.55rem;">
+          <button type="button" id="fillDemoLoginBtn" class="btn btn-ghost-light btn-sm" style="width:100%;">
+            Autocompletar credenciales demo
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- PANEL PRINCIPAL (SOLO VISIBLE TRAS LOGIN) -->
+  <main id="adminDashboardSection" class="admin-main hidden">
+    <!-- Banner si faltan tablas SQL en Supabase -->
+    <div id="schemaWarningBanner" class="setup-banner hidden">
+      <div>
+        <strong>Faltan las tablas <span class="mono">parking_*</span> en Supabase.</strong>
+        <div style="font-size:0.83rem;margin-top:0.15rem;">
+          El sistema opera en modo local de respaldo hasta que ejecutes <span class="mono">supabase-schema.sql</span> en el SQL Editor de tu proyecto Supabase.
+        </div>
+      </div>
+      <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+        <button type="button" id="goToSetupBtn" class="btn btn-amber btn-sm">Ver Guía SQL</button>
+      </div>
+    </div>
+
+    <!-- Banner Crítico de Evasión ("Se fue sin pagar") -->
+    <div id="evasionBanner" class="evasion-banner hidden">
+      <div>
+        <div style="font-weight:800;font-size:1.05rem;letter-spacing:-0.01em;" id="evasionBannerTitle">
+          ALERTA: ¡Un vehículo salió sin pagar!
+        </div>
+        <div style="font-size:0.86rem;opacity:0.95;margin-top:0.2rem;" id="evasionBannerDetail"></div>
+      </div>
+      <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+        <button type="button" id="viewAlertsBannerBtn" class="btn btn-ghost-light btn-sm" style="background:rgba(255,255,255,0.2);border-color:#fff;">
+          Atender Alerta
+        </button>
+      </div>
+    </div>
+
+    <!-- KPIs -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Ocupación Actual</div>
+        <div class="kpi-value" id="kpiOccupancy">0 / 4</div>
+        <div class="kpi-sub" id="kpiOccupancySub">4 cajones disponibles</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Recaudación Cobrada</div>
+        <div class="kpi-value" style="color:#34d399;" id="kpiRevenue">$0.00</div>
+        <div class="kpi-sub" id="kpiRevenueSub">0 pagos confirmados</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Alertas "Se fue sin pagar"</div>
+        <div class="kpi-value" style="color:#f87171;" id="kpiAlertsCount">0</div>
+        <div class="kpi-sub" id="kpiAlertsDebt">Adeudo pendiente: $0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Tarifa / Modo Activo</div>
+        <div class="kpi-value" style="color:#60a5fa;" id="kpiRate">$50.00/h</div>
+        <div class="kpi-sub" id="kpiRateMode">Proporcional exacto</div>
+      </div>
+    </section>
+
+    <!-- Navegación de pestañas -->
+    <nav class="admin-tabs">
+      <button type="button" class="tab-btn active" data-tab="monitor">Monitor en Vivo (4 Cajones)</button>
+      <button type="button" class="tab-btn" data-tab="alerts">
+        Alertas de Evasión <span class="badge-count hidden" id="alertsTabBadge">0</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="history">Historial y Finanzas</button>
+      <button type="button" class="tab-btn" data-tab="hardware">Conexión Arduino USB</button>
+      <button type="button" class="tab-btn" data-tab="settings">Configuración y BD</button>
+    </nav>
+
+    <!-- TAB 1: MONITOR EN VIVO DE LOS 4 CAJONES -->
+    <section id="tab-monitor" class="tab-pane">
+      <div class="admin-panel-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="color:#fff;">Estado en Tiempo Real de los 4 Sensores</h2>
+            <p class="card-subtitle" style="color:var(--text-admin-muted);">
+              Sincronización continua de tiempo y cobro ($50/hr). Usa los botones de simulación si deseas probar la maqueta sin Arduino conectado.
+            </p>
+          </div>
+          <div style="display:flex;gap:0.5rem;align-items:center;flex-wrap:wrap;">
+            <span class="pill-status" id="serialQuickBadge">Arduino USB: Desconectado</span>
+            <button type="button" id="quickConnectArduinoBtn" class="btn btn-primary btn-sm">Conectar Arduino USB</button>
+          </div>
+        </div>
+
+        <div class="admin-spots-grid" id="adminSpotsGrid">
+          <!-- Renderizado dinámico de Cajón 1 a 4 -->
+        </div>
+      </div>
+
+      <!-- Sesiones activas o recientes resumen -->
+      <div class="admin-panel-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="color:#fff;">Últimos Movimientos del Estacionamiento</h2>
+            <p class="card-subtitle" style="color:var(--text-admin-muted);">Actualizado automáticamente desde Supabase y sensores.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Cajón</th>
+                <th>Hora Entrada</th>
+                <th>Hora Salida</th>
+                <th>Tiempo Total</th>
+                <th>Monto</th>
+                <th>Estado</th>
+              </tr>
+            </thead>
+            <tbody id="recentActivityBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ALERTAS DE EVASIÓN ("SE FUE SIN PAGAR") -->
+    <section id="tab-alerts" class="tab-pane hidden">
+      <div class="admin-panel-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="color:#fff;">Centro de Alertas — Salidas sin Pago</h2>
+            <p class="card-subtitle" style="color:var(--text-admin-muted);">
+              Se dispara automáticamente cuando el sensor de un cajón vuelve a 0 (LIBRE) antes de que el conductor pulse Pagar.
+            </p>
+          </div>
+          <button type="button" id="testAlarmBtn" class="btn btn-outline btn-sm" style="color:#f8fafc;border-color:rgba(148,163,184,0.3);">
+            Probar Alarma Sonora
+          </button>
+        </div>
+        <div id="alertsListContainer"></div>
+      </div>
+    </section>
+
+    <!-- TAB 3: HISTORIAL Y FINANZAS -->
+    <section id="tab-history" class="tab-pane hidden">
+      <div class="admin-panel-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title" style="color:#fff;">Registro Histórico de Vehículos e Ingresos</h2>
+            <p class="card-subtitle" style="color:var(--text-admin-muted);">Filtra por cajón o estado y exporta reportes en CSV.</p>
+          </div>
+          <div style="display:flex;gap:0.55rem;flex-wrap:wrap;">
+            <select id="filterSpot" class="admin-select" style="width:auto;">
+              <option value="all">Todos los cajones</option>
+              <option value="1">Cajón 1</option>
+              <option value="2">Cajón 2</option>
+              <option value="3">Cajón 3</option>
+              <option value="4">Cajón 4</option>
+            </select>
+            <select id="filterState" class="admin-select" style="width:auto;">
+              <option value="all">Todos los estados</option>
+              <option value="activo">Activo (sin pagar)</option>
+              <option value="pagado_en_cajon">Pagado en cajón</option>
+              <option value="completado">Completado</option>
+              <option value="sin_pagar">Se fue sin pagar</option>
+            </select>
+            <button type="button" id="exportCsvBtn" class="btn btn-success btn-sm">Exportar CSV</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Folio</th>
+                <th>Cajón</th>
+                <th>Placa / Ref</th>
+                <th>Entrada</th>
+                <th>Salida / Pago</th>
+                <th>Duración</th>
+                <th>Monto</th>
+                <th>Método</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="fullHistoryBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CONEXIÓN ARDUINO USB (WEB SERIAL + BRIDGE) -->
+    <section id="tab-hardware" class="tab-pane hidden">
+      <div class="settings-grid">
+        <div class="admin-panel-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" style="color:#fff;">Conector Directo Web Serial (9600 baudios)</h2>
+              <p class="card-subtitle" style="color:var(--text-admin-muted);">
+                Compatible con tu código Arduino 100% original sin modificar ni una línea (<span class="mono">C1: OCUPADO | C2: LIBRE...</span>).
+              </p>
+            </div>
+          </div>
+
+          <div style="display:flex;gap:0.65rem;flex-wrap:wrap;margin-bottom:1rem;">
+            <button type="button" id="connectSerialBtn" class="btn btn-primary">Conectar Puerto USB Arduino</button>
+            <button type="button" id="disconnectSerialBtn" class="btn btn-danger hidden">Desconectar Arduino</button>
+          </div>
+
+          <div style="font-size:0.82rem;color:var(--text-admin-muted);margin-bottom:0.75rem;">
+            Monitor Serial en vivo (lectura directa del Arduino):
+          </div>
+          <div class="serial-console" id="serialConsole">Esperando conexión serial USB (Chrome / Edge)...</div>
+        </div>
+
+        <div class="admin-panel-card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title" style="color:#fff;">Puente Local Alternativo & Pines Arduino</h2>
+              <p class="card-subtitle" style="color:var(--text-admin-muted);">
+                Si prefieres correr la lectura desde consola en Windows sin abrir Chrome aquí, usa <span class="mono">bridge/arduino-bridge.ps1</span>.
+              </p>
+            </div>
+          </div>
+
+          <div style="font-size:0.84rem;line-height:1.55;color:#cbd5e1;">
+            <p style="margin-top:0;"><strong>Mapeo del sketch original (sin cambios):</strong></p>
+            <ul style="padding-left:1.2rem;margin:0 0 1rem;">
+              <li><span class="mono">Cajón 1 (C1)</span>: Sensor Pin 2 • Verde Pin 4 • Rojo Pin 5</li>
+              <li><span class="mono">Cajón 2 (C2)</span>: Sensor Pin 3 • Verde Pin 6 • Rojo Pin 7</li>
+              <li><span class="mono">Cajón 3 (C3)</span>: Sensor Pin 8 • Verde Pin 9 • Rojo Pin 10</li>
+              <li><span class="mono">Cajón 4 (C4)</span>: Sensor Pin 11 • Verde Pin 12 • Rojo Pin 13</li>
+            </ul>
+            <p style="margin-bottom:0.4rem;"><strong>Comando puente PowerShell (Windows):</strong></p>
+            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">powershell -ExecutionPolicy Bypass -File .\bridge\arduino-bridge.ps1 -PortName COM3</pre>
+            <p style="margin-bottom:0.4rem;"><strong>O con Node.js:</strong></p>
+            <pre style="background:#030712;border:1px solid rgba(148,163,184,0.2);border-radius:10px;padding:0.75rem;font-size:0.76rem;overflow-x:auto;color:#93c5fd;">node .\bridge\arduino-bridge.mjs COM3</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: CONFIGURACIÓN, SUPABASE Y CONTRASEÑA -->
+    <section id="tab-settings" class="tab-pane hidden">
+      <div class="settings-grid">
+        <div class="admin-panel-card">
+          <h2 class="card-title" style="color:#fff;margin-bottom:0.9rem;">Tarifa y Parámetros del Estacionamiento</h2>
+          <form id="systemConfigForm">
+            <div class="admin-field">
+              <label for="cfgParkingName">Nombre del Estacionamiento</label>
+              <input type="text" id="cfgParkingName" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+              <label for="cfgRate">Tarifa por Hora (MXN)</label>
+              <input type="number" id="cfgRate" class="admin-input mono" min="1" step="0.5" required>
+            </div>
+            <div class="admin-field">
+              <label for="cfgBillingMode">Modalidad de Cálculo</label>
+              <select id="cfgBillingMode" class="admin-select">
+                <option value="proporcional">Proporcional exacto ($50/hr = ~$0.83/min)</option>
+                <option value="hora_iniciada">Por hora completa iniciada ($50 mínimo al entrar)</option>
+                <option value="demo_acelerado">Demo Maqueta Acelerada (1 min real = 1 hora)</option>
+              </select>
+            </div>
+            <button type="submit" class="btn btn-primary">Guardar Tarifa y Configuración</button>
+          </form>
+
+          <hr style="border:none;border-top:1px solid var(--border-admin);margin:1.35rem 0;">
+
+          <h3 class="card-title" style="color:#fff;font-size:0.98rem;margin-bottom:0.75rem;">Cambiar Contraseña de Administrador</h3>
+          <form id="changePasswordForm">
+            <div class="admin-field">
+              <label for="pwdCurrent">Contraseña Actual</label>
+              <input type="password" id="pwdCurrent" class="admin-input" required>
+            </div>
+            <div class="admin-field">
+              <label for="pwdNew">Nueva Contraseña (mín. 6 caracteres)</label>
+              <input type="password" id="pwdNew" class="admin-input" minlength="6" required>
+            </div>
+            <button type="submit" class="btn btn-ghost-light btn-sm">Actualizar Contraseña</button>
+          </form>
+        </div>
+
+        <div class="admin-panel-card">
+          <h2 class="card-title" style="color:#fff;margin-bottom:0.9rem;">Conexión Supabase en Línea</h2>
+          <form id="supabaseConfigForm">
+            <div class="admin-field">
+              <label for="cfgSupabaseUrl">Supabase Project URL</label>
+              <input type="url" id="cfgSupabaseUrl" class="admin-input mono" required>
+            </div>
+            <div class="admin-field">
+              <label for="cfgSupabaseKey">Supabase Publishable / Anon Key</label>
+              <input type="text" id="cfgSupabaseKey" class="admin-input mono" required>
+            </div>
+            <div style="display:flex;gap:0.6rem;flex-wrap:wrap;">
+              <button type="button" id="testSupabaseBtn" class="btn btn-ghost-light">Probar Conexión</button>
+              <button type="submit" class="btn btn-success">Guardar y Conectar</button>
+            </div>
+          </form>
+
+          <div id="supabaseDiagResult" style="margin-top:0.85rem;font-size:0.82rem;color:var(--text-admin-muted);"></div>
+
+          <hr style="border:none;border-top:1px solid var(--border-admin);margin:1.35rem 0;">
+
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:0.75rem;flex-wrap:wrap;">
+            <div>
+              <div style="font-weight:700;font-size:0.9rem;">Inicialización de Tablas SQL</div>
+              <div style="font-size:0.78rem;color:var(--text-admin-muted);">
+                Si aún no creas las tablas <span class="mono">parking_*</span>, abre el SQL Editor de Supabase y pega <span class="mono">supabase-schema.sql</span>.
+              </div>
+            </div>
+            <a
+              href="https://supabase.com/dashboard/project/qidwrxlfovuchxgzcdln/sql/new"
+              target="_blank"
+              rel="noopener"
+              class="btn btn-amber btn-sm"
+            >Abrir SQL Editor</a>
+          </div>
+
+          <div style="margin-top:1.15rem;display:flex;gap:0.6rem;flex-wrap:wrap;">
+            <button type="button" id="resetDemoBtn" class="btn btn-danger btn-sm">Reiniciar Sesiones y Alertas</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/parking-core.js"></script>
+  <script src="js/parking-store.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>

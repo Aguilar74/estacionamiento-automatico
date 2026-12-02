@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SmartPark IoT — Portal de Estacionamiento y Pago</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="public-body">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="index.html" class="brand">
+        <div class="brand-mark">P</div>
+        <div>
+          <div class="brand-title" id="brandName">SmartPark Automático IoT</div>
+          <div class="brand-sub">Portal Público de Consulta y Pago</div>
+        </div>
+      </a>
+
+      <div class="topbar-actions">
+        <div class="pill-status" id="cloudStatusPill">
+          <span class="dot-pulse" id="cloudStatusDot"></span>
+          <span id="cloudStatusText">Conectando...</span>
+        </div>
+        <a href="admin.html" class="btn btn-ghost-light btn-sm">Panel Admin</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="public-main">
+    <section class="hero-banner no-print">
+      <div>
+        <div class="hero-badge">Estacionamiento Automático • 4 Cajones con Sensores</div>
+        <h1>Consulta tu cajón y realiza tu pago antes de salir</h1>
+        <p>
+          Selecciona el número de cajón donde estacionaste tu vehículo. El sistema detecta automáticamente
+          tu hora de entrada, calcula tu tiempo de estancia en tiempo real y registra tu pago en línea para
+          autorizar tu salida.
+        </p>
+      </div>
+      <div class="hero-rate-box">
+        <div class="hero-rate-label">Tarifa Oficial Vigente</div>
+        <div class="hero-rate-value mono" id="heroRateValue">$50.00 MXN / hr</div>
+        <div class="hero-rate-meta" id="heroAvailability">Cargando disponibilidad de cajones...</div>
+      </div>
+    </section>
+
+    <div class="public-grid">
+      <!-- Columna izquierda: Selección de Cajón y Mapa en Vivo -->
+      <section class="card no-print">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">1. ¿En qué cajón está tu coche?</h2>
+            <p class="card-subtitle">Ingresa el número (1 al 4) o toca tu cajón en el mapa en vivo.</p>
+          </div>
+          <span class="led-indicator led-green" id="freeSpotsCounter">4 Libres</span>
+        </div>
+
+        <form id="spotLookupForm" class="spot-lookup-form">
+          <div class="lookup-input-group">
+            <input
+              type="number"
+              id="cajonInput"
+              class="input mono"
+              min="1"
+              max="4"
+              step="1"
+              placeholder="Ej. Cajón 1, 2, 3 o 4"
+              aria-label="Número de cajón"
+              required
+            >
+            <button type="submit" class="btn btn-primary">Consultar</button>
+          </div>
+        </form>
+
+        <div class="spots-grid" id="publicSpotsGrid">
+          <!-- Renderizado dinámico de Cajón 1 a 4 -->
+        </div>
+
+        <div style="margin-top: 1.15rem; padding-top: 1rem; border-top: 1px solid var(--border-light);">
+          <div style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 0.5rem;">
+            Referencia rápida de tarifas (<span id="rateRefLabel">$50.00 / hora</span>)
+          </div>
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; font-size: 0.78rem;" id="rateQuickGrid">
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.45rem;text-align:center;">
+              <div style="color:var(--text-muted)">15 min</div>
+              <strong class="mono">$12.50</strong>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.45rem;text-align:center;">
+              <div style="color:var(--text-muted)">30 min</div>
+              <strong class="mono">$25.00</strong>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.45rem;text-align:center;">
+              <div style="color:var(--text-muted)">1 hora</div>
+              <strong class="mono">$50.00</strong>
+            </div>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;padding:0.45rem;text-align:center;">
+              <div style="color:var(--text-muted)">2 horas</div>
+              <strong class="mono">$100.00</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Columna derecha: Ticket Automático en Tiempo Real y Pago -->
+      <section class="card" id="ticketSection">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">2. Ticket Automático y Pago</h2>
+            <p class="card-subtitle" id="ticketSubtitle">Selecciona un cajón para ver entrada, salida y tiempo total.</p>
+          </div>
+        </div>
+
+        <div id="ticketContainer">
+          <!-- Renderizado dinámico del ticket -->
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="public-footer">
+    SmartPark Automático IoT • Sistema enlazado con Supabase y Sensores Arduino •
+    <a href="admin.html" style="color: var(--blue); font-weight: 600; text-decoration: none;">Acceso Administrativo</a>
+  </footer>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/parking-core.js"></script>
+  <script src="js/parking-store.js"></script>
+  <script src="js/public.js"></script>
+</body>
+</html>
